@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = ["cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# The oldest toolchain an app using this crate builds with.
+rust-version = "1.88"
+publish = false
+
+[package]
+name = "llmkit"
+description = "What the LLM vendors keep changing, kept in one place: wire formats, model limits and prices"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+# The async client. The app hands over its own `reqwest::Client`, so the proxy, TLS and timeout
+# choices stay with the app.
+client = ["dep:reqwest", "dep:tokio"]
+# The same client for a caller that owns a plain thread.
+blocking = ["client", "tokio/rt-multi-thread"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# Never with `preserve_order`: Cargo would turn it on for the whole app. See `src/ordered.rs`.
+serde_json = "1"
+reqwest = { version = "0.13", default-features = false, optional = true }
+tokio = { version = "1", default-features = false, features = ["time"], optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "time", "macros", "test-util"] }
+
+[[test]]
+name = "offline"
+path = "tests/offline/main.rs"
+
+[[test]]
+name = "client"
+required-features = ["client", "blocking"]

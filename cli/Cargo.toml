@@ -1,0 +1,18 @@
+[package]
+name = "llmkit-cli"
+description = "A small program that proves llmkit works against a real or a fake server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "llmkit"
+path = "src/main.rs"
+
+[dependencies]
+llmkit = { path = "..", features = ["client", "blocking"] }
+base64 = "0.22"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2"] }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "macros", "signal", "time"] }
