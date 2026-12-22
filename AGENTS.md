@@ -8,13 +8,15 @@ llmkit holds what LLM vendors change. Business rules, keys, settings, statistics
 - `data/models.json`: limits, effort levels and prices. A price or a model is a change here, not in code.
 - `src/client.rs`, `src/blocking.rs`: the only network code. `blocking` wraps `client`, so there is one implementation.
 - `cli/`: a small program to try things by hand.
+- `README.md`, `docs/guide.md`: how to use it. `docs/architecture.md`: how it is built and why.
 
 ## When a vendor changes something
 
 1. Read the vendor's own page and name it in the change. Do not write a shape or a price from memory.
 2. Change the protocol file or `data/models.json`. Set `as_of` when prices were checked.
 3. Add the new shape to the nearest table in `tests/offline/`. Real shapes only, without real keys or content.
-4. A field of one vendor stays in `Request::extra` until an app needs it from two vendors or needs its answer read.
+4. Update the documents when what an app can do or rely on changes, the README's table of what works where included.
+5. A field of one vendor stays in `Request::extra` until an app needs it from two vendors or needs its answer read.
 
 ## Rules
 
@@ -33,4 +35,4 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
 ```
 
-Tests use a server on this machine. Requests to a real vendor cost money: ask first.
+The last one also compiles every Rust example in the README and the guide. Tests use a server on this machine. Requests to a real vendor cost money: ask first.

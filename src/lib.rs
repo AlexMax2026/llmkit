@@ -31,3 +31,12 @@ pub mod request;
 pub mod response;
 pub mod sse;
 pub mod usage;
+
+/// The examples in the documents have to compile.
+#[cfg(all(doctest, feature = "blocking"))]
+mod documents {
+    #[doc = include_str!("../README.md")]
+    struct Readme;
+    #[doc = include_str!("../docs/guide.md")]
+    struct Guide;
+}

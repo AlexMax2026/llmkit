@@ -4,6 +4,8 @@ description = "A small program that proves llmkit works against a real or a fake
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [[bin]]
