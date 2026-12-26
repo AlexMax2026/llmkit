@@ -26,6 +26,7 @@ mod json;
 pub mod message;
 pub mod models;
 pub mod ordered;
+pub mod pricing;
 pub mod protocol;
 pub mod request;
 pub mod response;

@@ -1,6 +1,10 @@
 {
   "as_of": "2026-12-22",
   "sources": [
+    "https://platform.claude.com/docs/en/release-notes/overview",
+    "https://platform.claude.com/docs/en/build-with-claude/effort",
+    "https://developers.openai.com/api/docs/models/gpt-4.1-mini",
+    "https://developers.openai.com/api/docs/models/gpt-5.4-mini",
     "https://platform.claude.com/docs/en/about-claude/pricing",
     "https://developers.openai.com/api/docs/pricing",
     "https://ai.google.dev/gemini-api/docs/pricing",
@@ -63,7 +67,7 @@
         "batch": {"input": 5, "output": 25}
       }
     },
-    {"id": "claude-opus-5-5", "vendor": "anthropic",
+    {"id": "claude-opus-5-5", "vendor": "anthropic", "released": "2026-09-22",
       "prices": {
         "standard": {"input": 4, "output": 20, "cache_read": 0.2, "cache_write_5m": 5, "cache_write_1h": 8},
         "fast": {"input": 8, "output": 40, "cache_read": 0.4, "cache_write_5m": 10, "cache_write_1h": 16},
@@ -107,7 +111,7 @@
         "batch": {"input": 7.5, "output": 37.5}
       }
     },
-    {"id": "claude-sonnet-5-5", "vendor": "anthropic",
+    {"id": "claude-sonnet-5-5", "vendor": "anthropic", "released": "2026-09-28",
       "prices": {
         "standard": {"input": 2, "output": 10, "cache_read": 0.1, "cache_write_5m": 2.5, "cache_write_1h": 4},
         "batch": {"input": 1, "output": 5}
@@ -263,7 +267,7 @@
         "batch": {"input": 1.25, "output": 7.5, "cache_read": 0.13, "long_prompt": {"above_tokens": 272000, "input": 2.5, "output": 11.25, "cache_read": 0.25}}
       }
     },
-    {"id": "gpt-5.4-mini", "vendor": "openai",
+    {"id": "gpt-5.4-mini", "vendor": "openai", "released": "2026-03-17",
       "prices": {
         "standard": {"input": 0.75, "output": 4.5, "cache_read": 0.075},
         "fast": {"input": 1.5, "output": 9, "cache_read": 0.15},
@@ -316,7 +320,7 @@
         "fast": {"input": 3.5, "output": 14, "cache_read": 0.875}
       }
     },
-    {"id": "gpt-4.1-mini", "vendor": "openai",
+    {"id": "gpt-4.1-mini", "vendor": "openai", "released": "2025-04-14",
       "prices": {
         "standard": {"input": 0.4, "output": 1.6, "cache_read": 0.1},
         "fast": {"input": 0.7, "output": 2.8, "cache_read": 0.175}
@@ -422,13 +426,14 @@
     }
   ],
   "families": [
-    {"ids": ["claude-fable-5-2*", "claude-opus-5-6*", "claude-sonnet-5-6*", "claude-haiku-5-5*"], "efforts": ["low", "medium", "high", "xhigh", "max"]},
+    {"ids": ["claude-fable-5-2*", "claude-opus-5-6*", "claude-sonnet-5-6*", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5*"], "efforts": ["low", "medium", "high", "xhigh", "max"]},
     {"ids": ["gpt-6*"], "efforts": ["low", "medium", "high", "xhigh", "max"]},
     {"ids": ["gpt-6-sol*", "gpt-6-luna*", "gpt-6.1-terra*"], "efforts": ["none", "low", "medium", "high", "xhigh", "max"]},
     {"ids": ["gpt-6.3-astra*"], "efforts": ["low", "medium", "high", "xhigh", "max"], "chat_efforts": ["low", "medium", "high", "xhigh"]},
     {"ids": ["gpt-5.6*", "gpt-5.7*", "gpt-5.8*", "gpt-5.9*"], "efforts": ["none", "low", "medium", "high", "xhigh", "max"]},
     {"ids": ["gpt-5.2*", "gpt-5.3*", "gpt-5.4*", "gpt-5.5*", "gpt-5.1-codex-max*"], "efforts": ["none", "low", "medium", "high", "xhigh"]},
     {"ids": ["gpt-5.1*"], "efforts": ["none", "low", "medium", "high"]},
+    {"ids": ["gpt-4.1-mini"], "efforts": []},
     {"ids": ["gpt-5", "gpt-5-*"], "efforts": ["minimal", "low", "medium", "high"]},
     {"ids": ["o1*", "o3*", "o4*"], "efforts": ["low", "medium", "high"]},
     {"ids": ["gemini-helium*"], "efforts": ["minimal", "low", "medium", "high", "xhigh"]},

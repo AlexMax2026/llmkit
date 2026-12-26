@@ -8,6 +8,7 @@ mod errors;
 mod gemini;
 mod lists;
 mod ordered;
+mod pricing;
 mod responses;
 mod sse;
 

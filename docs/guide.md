@@ -355,6 +355,23 @@ To update prices without a new build, load a newer file of the same shape with `
 
 Anthropic caches a prompt only when asked. When many requests repeat a system prompt byte for byte, set `request.cache_system = Some(CacheLife::FiveMinutes)`. The other vendors decide by themselves and ignore it.
 
+### Checking public prices
+
+Pass the catalog, UTC day, model ids and a credential-free HTTPS reader to
+`pricing::PriceHistory::refresh`. The reader takes the fixed public URL and returns
+`Some(markdown)` for a successful, size-limited request or `None` on failure. Disable redirects.
+Never send keys or prompts to documentation sites. An app may serialize the history and replay
+it with `history.catalog(Catalog::builtin())` before estimating calls.
+
+The reader fetches the [Anthropic price table](https://platform.claude.com/docs/en/about-claude/pricing.md)
+once for all requested Claude models and the exact OpenAI page for each known GPT model,
+for example [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini.md).
+Only standard text prices are updated. The parser requires matching units and columns, including
+both lengths of Claude Haiku 5.5. It skips GPT pages that cannot verify the full rate, including
+models with long-context or explicit cache-write charges. Check `Refresh::unavailable` for
+unsupported ids or failed sources. Other models, tiers and earlier days retain their prices.
+A price change takes effect on the day observed, which may differ from the vendor's billing date.
+
 ## Models, connection test and embeddings
 
 ```rust

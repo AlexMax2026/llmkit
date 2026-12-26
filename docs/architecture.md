@@ -130,6 +130,16 @@ It is built into the crate, and an app can load a newer file at run time with `C
 | At most one automatic second try, only after a refusal that names a limit | Vendors publish no list of these limits. Other retries depend on the app's queue and budget |
 | No list of recommended models | That is a choice about the job, and it ages badly |
 
+## Public price checks
+
+```text
+app reader -> pricing::PriceHistory::refresh -> dated standard rates -> Catalog::prices_on
+```
+
+The app controls timing, transport and storage. The library chooses official documentation URLs,
+checks names, currency, units and cache columns, and preserves prices for days before a change.
+A failed source leaves its previous data in place and appears in the refresh result.
+
 ## Changing it
 
 [AGENTS.md](../AGENTS.md) holds the rules. Where each kind of change goes:

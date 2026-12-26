@@ -10,7 +10,7 @@ use crate::endpoint::Dialect;
 use crate::models::ModelInfo;
 use crate::response::Response;
 use crate::usage::Usage;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -64,7 +64,7 @@ pub struct Prices {
 }
 
 /// USD per million tokens. A missing rate leaves an answer that needs it unpriced.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Price {
     pub input: f64,
@@ -78,7 +78,7 @@ pub struct Price {
 }
 
 /// The rates a whole request pays once its prompt, cached tokens included, is over a length.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LongPrompt {
     pub above_tokens: u64,
@@ -185,14 +185,18 @@ impl Catalog {
     /// USD for one answer on `day`. `None` when the model, the tier, or a rate the answer needs
     /// is unknown: an unknown price is never zero.
     pub fn cost(&self, model: &str, tier: PriceTier, usage: &Usage, day: Day) -> Option<f64> {
-        let model = self.model(model)?;
-        let prices = model
+        self.prices_on(model, day)?.at(tier)?.cost(usage)
+    }
+
+    /// All known tiers for this model on the given day.
+    pub fn prices_on(&self, id: &str, day: Day) -> Option<&Prices> {
+        let model = self.model(id)?;
+        model
             .price_changes
             .iter()
             .rfind(|change| change.from <= day)
             .map(|change| &change.prices)
-            .or(model.prices.as_ref())?;
-        prices.at(tier)?.cost(usage)
+            .or(model.prices.as_ref())
     }
 
     /// USD for the tokens of this answer, at the tier the vendor says it used. Fees beside the
