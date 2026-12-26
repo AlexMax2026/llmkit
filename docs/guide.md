@@ -357,21 +357,20 @@ Anthropic caches a prompt only when asked. When many requests repeat a system pr
 
 ### Checking public prices
 
-Pass the catalog, UTC day, model ids and a credential-free HTTPS reader to
-`pricing::PriceHistory::refresh`. The reader takes the fixed public URL and returns
-`Some(markdown)` for a successful, size-limited request or `None` on failure. Disable redirects.
-Never send keys or prompts to documentation sites. An app may serialize the history and replay
-it with `history.catalog(Catalog::builtin())` before estimating calls.
+Use `pricing::PriceHistory::refresh_all` for automatic discovery. Pass the catalog, UTC day,
+any additional ids to check for missing prices, and a size-limited HTTPS reader. The reader returns
+`Some(markdown)` on success and `None` on failure. Disable redirects. Never send keys or app data.
+The library reads the [Claude table](https://platform.claude.com/docs/en/about-claude/pricing.md)
+and [OpenAI table](https://developers.openai.com/api/docs/pricing.md) once each. Use `refresh`
+for a subset of ids. The tables cover standard, fast and batch, plus OpenAI flex and ultrafast.
+The price tier is independent of the service tiers that a particular API lets a request select.
 
-The reader fetches the [Anthropic price table](https://platform.claude.com/docs/en/about-claude/pricing.md)
-once for all requested Claude models. GPT models with long-context rates share the
-[OpenAI pricing table](https://developers.openai.com/api/docs/pricing.md). Other GPT models use
-their own pages, for example [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini.md).
-Only standard text prices are updated. The parser requires matching units and columns, including
-both lengths of Claude Haiku 5.5 and both write durations for GPT-6 short and long contexts.
-It skips incomplete or unrecognized tables. Check `Refresh::unavailable` for
-unsupported ids or failed sources. Other models, tiers and earlier days retain their prices.
-A price change takes effect on the day observed, which may differ from the vendor's billing date.
+`Refresh::published` contains ids with verified standard rates. `missing_tiers` identifies missing
+standard rates and previously priced tiers that could not be verified. Preserve the history even
+after a partial refresh. Serialize it and use `history.catalog(Catalog::builtin())` for estimates.
+Only changes are recorded. They take effect on the day observed, which may differ from the vendor's
+billing date. New ids have no price before that date. A short-only price ends at `through_tokens`.
+Unpublished cache charges, contract prices and tool fees cannot be inferred from these tables.
 
 ## Models, connection test and embeddings
 
@@ -396,7 +395,11 @@ async fn vectors(client: &Client, endpoint: &Endpoint, model: &str) -> Result<Ve
 }
 ```
 
-What a model list says depends on the vendor, and a field it leaves out is `None`. Anthropic gives release days, limits and effort levels. Gemini gives limits, and llmkit keeps only the models that can chat. OpenAI gives the day a model was made.
+What a model list says depends on the vendor, and a field it leaves out is `None`. Anthropic gives release days, limits and effort levels. Gemini gives limits, and llmkit keeps only the models that can chat. OpenAI gives the day a model was made and can supply a shutdown date. Both APIs support pagination.
+If you supply your own transport, pass each parsed page to `models::Listing::push` and feed the
+returned cursor to `models::request`. Only publish `finish()` after a complete listing. Use
+`ModelInfo::price_id` for dated snapshots. Check Claude's `structured_outputs` directly and
+`models::supports_structured_chat` against public OpenAI documentation for newly priced models.
 
 ## Without async
 

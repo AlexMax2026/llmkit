@@ -133,7 +133,7 @@ It is built into the crate, and an app can load a newer file at run time with `C
 ## Public price checks
 
 ```text
-app reader -> pricing::PriceHistory::refresh -> dated standard rates -> Catalog::prices_on
+app reader -> pricing::PriceHistory::refresh_all -> dated tier rates -> Catalog::prices_on
 ```
 
 The app controls timing, transport and storage. The library chooses official documentation URLs,

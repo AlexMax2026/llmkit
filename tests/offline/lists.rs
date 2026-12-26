@@ -22,6 +22,8 @@ fn plain(id: &str) -> ModelInfo {
         id: id.to_owned(),
         released: None,
         created: None,
+        shutdown: None,
+        structured_outputs: None,
         max_output_tokens: None,
         context_tokens: None,
         efforts: None,
@@ -210,4 +212,38 @@ fn embeds_texts_in_order() {
             "{label}: {found:?}"
         );
     }
+}
+
+#[test]
+fn openai_listing_follows_encoded_cursors_and_rejects_incomplete_or_cyclic_pages() {
+    let body = json!({"data":[{"id":"gpt-5.4-mini","shutdown_date":"2027-01-14"}],"has_more":true,"last_id":"a&x=2"});
+    let mut listing = models::Listing::default();
+    let page = models::parse(Chat, &body.to_string()).unwrap();
+    assert_eq!(page.models[0].shutdown, day("2027-01-14"));
+    let next = listing.push(page.clone()).unwrap();
+    assert_eq!(
+        models::request(&endpoint(Chat), next.as_deref()).url,
+        "https://api.test/v1/models?after=a%26x%3D2"
+    );
+    listing
+        .push(models::Page {
+            models: page.models.clone(),
+            next: Some("b".into()),
+        })
+        .unwrap();
+    assert!(listing.push(page).is_err());
+    assert_eq!(listing.finish().len(), 1);
+    for dialect in [Chat, Responses, Anthropic] {
+        assert!(models::parse(dialect, r#"{"data":[],"has_more":true}"#).is_err());
+    }
+}
+
+#[test]
+fn claude_discloses_structured_output_support_and_snapshot_price_ids() {
+    let page = listed(
+        Anthropic,
+        &json!({"data":[{"id":"claude-haiku-4-5-20251001","capabilities":{"structured_outputs":{"supported":true}}}]}),
+    );
+    assert_eq!(page[0].price_id(), "claude-haiku-4-5");
+    assert_eq!(page[0].structured_outputs, Some(true));
 }

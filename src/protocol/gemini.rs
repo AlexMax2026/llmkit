@@ -116,16 +116,7 @@ pub(super) fn write(request: &Request, stream: bool) -> Result<(String, Json), E
 /// Gemini names models `models/<id>`; both forms are accepted here.
 pub(crate) fn model_path(model: &str) -> String {
     let id = model.strip_prefix("models/").unwrap_or(model);
-    let mut path = String::from("/models/");
-    for byte in id.bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
-                path.push(char::from(byte));
-            }
-            _ => path.push_str(&format!("%{byte:02X}")),
-        }
-    }
-    path
+    format!("/models/{}", crate::endpoint::component(id))
 }
 
 fn thinking_level(effort: Effort) -> Result<&'static str, Error> {

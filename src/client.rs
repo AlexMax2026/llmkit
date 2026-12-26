@@ -102,17 +102,16 @@ impl Client {
 
     /// Every model the endpoint offers, in the vendor's order.
     pub async fn models(&self, endpoint: &Endpoint) -> Result<Vec<ModelInfo>, Error> {
-        let mut found = Vec::new();
+        let mut found = models::Listing::default();
         let mut after: Option<String> = None;
         loop {
             let request = models::request(endpoint, after.as_deref());
             let body = body_text(self.send(&request).await?, &request.url).await?;
             let page = models::parse(endpoint.dialect, &body)?;
-            found.extend(page.models);
-            if page.next.is_none() || page.next == after {
-                return Ok(found);
+            after = found.push(page)?;
+            if after.is_none() {
+                return Ok(found.finish());
             }
-            after = page.next;
         }
     }
 

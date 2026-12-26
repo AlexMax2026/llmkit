@@ -89,7 +89,7 @@ Rust 1.88 or newer.
 | Service tier | `Fast` | ✓ | ✓ | ✓ | – |
 | Embeddings | – | ✓ | ✓ | ✓ | ✓ |
 | Model list, connection test | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [Public standard price checks](docs/guide.md#checking-public-prices) | Claude | GPT text | GPT text | – | – |
+| [Public price discovery by tier](docs/guide.md#checking-public-prices) | Claude | GPT text | GPT text | – | – |
 
 ✓ means llmkit can write and read it. A model may still take less: see [Request::fit](docs/guide.md#fitting-a-request-to-a-model). – means asking for it fails before anything is sent.
 

@@ -1,13 +1,11 @@
 use llmkit::catalog::Catalog;
 use llmkit::pricing::PriceHistory;
 
-const GPT: &str = "Model ID: `gpt-5.4-mini`
-### Text tokens
-| Metric | Price | Unit |
-| --- | ---: | --- |
-| Input | $0.75 | 1M tokens |
-| Cached input | $0.075 | 1M tokens |
-| Output | $4.5 | 1M tokens |";
+const GPT: &str = "Prices per 1M tokens.
+### Standard pricing data
+| Model | Input | Output | Cached input |
+| --- | --- | --- | --- |
+| gpt-5.4-mini | $0.75 | $4.5 | $0.075 |";
 const CLAUDE: &str = "## Model pricing
 | Model | Base input tokens | 5m cache writes | 1h cache writes | Cache hits and refreshes | Output tokens |
 | :---- | :---- | :---- | :---- | :---- | :---- |
@@ -42,11 +40,12 @@ fn fetches_one_page_per_source_and_preserves_old_dates_and_other_tiers() {
         requests,
         [
             "https://platform.claude.com/docs/en/about-claude/pricing.md",
-            "https://developers.openai.com/api/docs/models/gpt-5.4-mini.md"
+            "https://developers.openai.com/api/docs/pricing.md"
         ]
     );
     assert_eq!((result.checked, result.changed), (3, 2));
-    assert_eq!(result.unavailable, ["local"]);
+    assert!(result.unavailable.contains(&"local".to_owned()));
+    assert_eq!(result.missing_tiers[ids[2]].len(), 3);
     let history: PriceHistory =
         serde_json::from_str(&serde_json::to_string(&history).unwrap()).unwrap();
     let updated = history.catalog(base).unwrap();
@@ -143,4 +142,174 @@ fn reads_both_gpt_contexts_and_cache_durations_from_one_standard_table() {
             .unwrap();
         assert_eq!(result.unavailable, ids);
     }
+}
+
+#[test]
+fn public_tables_discover_new_models_and_update_each_tier_independently() {
+    use llmkit::catalog::PriceTier;
+    let mut history = PriceHistory::default();
+    let base = Catalog::builtin();
+    let day = "2026-12-26".parse().unwrap();
+    let mut reads = 0;
+    let tables = format!(
+        "{GPT}
+### Fast pricing data
+| Model | Input | Output | Cached input |
+| --- | --- | --- | --- |
+| gpt-5.4-mini | $1.50 | $9.00 | $0.15 |
+#### Batch
+| Model | Input | Output | Cached input |
+| --- | --- | --- | --- |
+| gpt-5.4-mini | $0.375 | $2.25 | $0.0375 |
+#### Flex
+| Model | Input | Output | Cached input |
+| --- | --- | --- | --- |
+| gpt-5.4-mini | $0.375 | $2.25 | $0.0375 |"
+    );
+    let claude = format!(
+        "{CLAUDE}
+### Batch processing
+| Model | Batch input | Batch output |
+| :---- | :---- | :---- |
+| Claude Sonnet 5.5 | $1 / MTok | $5 / MTok |"
+    );
+    let result = history
+        .refresh_all(base, day, &[], |url| {
+            reads += 1;
+            Some(if url.contains("claude.com") {
+                claude.clone()
+            } else {
+                tables.replace("5.4-mini", "7-mini")
+            })
+        })
+        .unwrap();
+    assert_eq!(reads, 2);
+    assert!(result.published.contains("gpt-7-mini"));
+    let updated = history.catalog(base).unwrap();
+    assert!(
+        updated
+            .prices_on("gpt-7-mini", "2026-12-25".parse().unwrap())
+            .is_none()
+    );
+    let price = updated.prices_on("gpt-7-mini-2026-12-26", day).unwrap();
+    assert_eq!(price.fast.unwrap().input, 1.5);
+    assert_eq!(price.flex.unwrap().output, 2.25);
+    assert_eq!(price.batch.unwrap().cache_read, Some(0.0375));
+    let partial = history
+        .refresh(base, day, &["gpt-7-mini"], |_| {
+            Some(GPT.replace("5.4-mini", "7-mini").replace("$0.75", "$0.77"))
+        })
+        .unwrap();
+    assert!(partial.missing_tiers["gpt-7-mini"].contains(&PriceTier::Fast));
+    let updated = history.catalog(base).unwrap();
+    let price = updated.prices_on("gpt-7-mini", day).unwrap();
+    assert_eq!(price.standard.input, 0.77);
+    assert_eq!(price.fast.unwrap().input, 1.5);
+    assert_eq!(
+        llmkit::models::supports_structured_chat("private", &result, |_| panic!()),
+        None
+    );
+    let doc = "Model ID: `gpt-7-mini`
+| Chat Completions | `v1/chat/completions` | Supported |
+## Supported features
+- structured_outputs";
+    assert_eq!(
+        llmkit::models::supports_structured_chat("gpt-7-mini", &result, |_| Some(doc.into())),
+        Some(true)
+    );
+    assert_eq!(
+        llmkit::models::supports_structured_chat("gpt-7-mini", &result, |_| Some(
+            doc.replace("Supported |", "Not supported |")
+        )),
+        Some(false)
+    );
+}
+
+#[test]
+fn short_only_rates_stop_at_the_boundary_and_ultrafast_has_its_own_history() {
+    use llmkit::usage::Usage;
+    let day = "2026-12-26".parse().unwrap();
+    let base = Catalog::builtin();
+    let mut history = PriceHistory::default();
+    let header = GPT_CONTEXT
+        .lines()
+        .find(|l| l.starts_with("| Model |"))
+        .unwrap();
+    let divider = GPT_CONTEXT
+        .lines()
+        .find(|l| l.starts_with("| ---"))
+        .unwrap();
+    let doc=format!("{GPT_CONTEXT}
+### Fast pricing data
+{header}
+{divider}
+| gpt-5.4 (<272K context length) | $5.00 | $30.00 | $0.50 | - | - | - | - | - | - | - |
+### Ultrafast pricing data
+{header}
+{divider}
+| gpt-6.2-sol | $6.00 | $30.00 | $0.30 | $7.50 | $15.00 | $12.00 | $45.00 | $0.60 | $15.00 | $30.00 |");
+    history
+        .refresh(base, day, &["gpt-5.4", "gpt-6.2-sol"], |_| {
+            Some(doc.clone())
+        })
+        .unwrap();
+    let catalog = history.catalog(base).unwrap();
+    let fast = catalog.prices_on("gpt-5.4", day).unwrap().fast.unwrap();
+    assert!(
+        fast.cost(&Usage {
+            input: 272000,
+            ..Default::default()
+        })
+        .is_some()
+    );
+    assert!(
+        fast.cost(&Usage {
+            input: 272001,
+            ..Default::default()
+        })
+        .is_none()
+    );
+    assert_eq!(
+        catalog
+            .prices_on("gpt-6.2-sol", day)
+            .unwrap()
+            .ultrafast
+            .unwrap()
+            .input,
+        6.
+    );
+}
+
+#[test]
+fn claude_fast_and_batch_do_not_share_cache_rates() {
+    let mut history = PriceHistory::default();
+    let day = "2026-12-26".parse().unwrap();
+    let base = Catalog::builtin();
+    let doc="## Model pricing
+| Model | Base input tokens | 5m cache writes | 1h cache writes | Cache hits and refreshes | Output tokens |
+| --- | --- | --- | --- | --- | --- |
+| Claude Opus 5.6 | $4 / MTok | $5 / MTok | $8 / MTok | $0.20 / MTok | $20 / MTok |
+### Fast mode pricing
+| Model | Input | Output |
+| --- | --- | --- |
+| Claude Opus 5.6 | $8 USD / MTok | $40 USD / MTok |
+Prompt caching multipliers apply on top of fast mode prices.
+### Batch processing
+| Model | Batch input | Batch output |
+| --- | --- | --- |
+| Claude Opus 5.6 | $2 / MTok | $10 / MTok |";
+    let r = history
+        .refresh_all(base, day, &[], |_| {
+            Some(
+                doc.replace("$8 USD", "$12 USD")
+                    .replace("$10 / MTok", "$11 / MTok"),
+            )
+        })
+        .unwrap();
+    assert_eq!(r.checked_tiers, 3);
+    let catalog = history.catalog(base).unwrap();
+    let price = catalog.prices_on("claude-opus-5-6", day).unwrap();
+    assert_eq!(price.fast.unwrap().cache_write_5m, Some(15.));
+    assert_eq!(price.batch.unwrap().output, 11.);
+    assert_eq!(price.batch.unwrap().cache_read, None);
 }

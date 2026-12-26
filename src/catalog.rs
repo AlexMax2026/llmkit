@@ -39,7 +39,7 @@ pub struct Model {
     pub price_changes: Vec<PriceChange>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Vendor {
     Anthropic,
@@ -59,6 +59,7 @@ pub struct PriceChange {
 pub struct Prices {
     pub standard: Price,
     pub fast: Option<Price>,
+    pub ultrafast: Option<Price>,
     pub flex: Option<Price>,
     pub batch: Option<Price>,
 }
@@ -75,6 +76,9 @@ pub struct Price {
     pub cache_write_1h: Option<f64>,
     pub cache_write_12h: Option<f64>,
     pub long_prompt: Option<LongPrompt>,
+    /// A dash for long-context pricing must not extend short rates beyond the threshold.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub through_tokens: Option<u64>,
 }
 
 /// The rates a whole request pays once its prompt, cached tokens included, is over a length.
@@ -91,10 +95,12 @@ pub struct LongPrompt {
     pub cache_write_12h: Option<f64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum PriceTier {
     Standard,
     Fast,
+    Ultrafast,
     Flex,
     Batch,
 }
@@ -209,7 +215,7 @@ impl Catalog {
 }
 
 /// `gpt-5-nano-2025-08-07` and `claude-opus-4-5-20251101` without their dates.
-fn undated(id: &str) -> Option<&str> {
+pub(crate) fn undated(id: &str) -> Option<&str> {
     let digits = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
     let cut = |length: usize| {
         let (name, date) = id.split_at_checked(id.len().checked_sub(length)?)?;
@@ -230,11 +236,30 @@ fn undated(id: &str) -> Option<&str> {
 }
 
 impl PriceTier {
+    pub const ALL: [Self; 5] = [
+        Self::Standard,
+        Self::Fast,
+        Self::Ultrafast,
+        Self::Flex,
+        Self::Batch,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Standard => "Standard",
+            Self::Fast => "Fast",
+            Self::Ultrafast => "Ultrafast",
+            Self::Flex => "Flex",
+            Self::Batch => "Batch",
+        }
+    }
+
     /// From the tier a vendor reports. `None` for one whose price is not known.
     pub fn of_service_tier(vendor: Vendor, tier: Option<&str>) -> Option<PriceTier> {
         match tier {
             None | Some("default" | "auto" | "standard") => Some(PriceTier::Standard),
             Some("fast") => Some(PriceTier::Fast),
+            Some("ultrafast") if vendor == Vendor::Openai => Some(PriceTier::Ultrafast),
             // OpenAI's older name for fast. At Anthropic it is capacity bought by contract.
             Some("priority") if vendor == Vendor::Openai => Some(PriceTier::Fast),
             Some("flex") => Some(PriceTier::Flex),
@@ -249,6 +274,7 @@ impl Prices {
         match tier {
             PriceTier::Standard => Some(&self.standard),
             PriceTier::Fast => self.fast.as_ref(),
+            PriceTier::Ultrafast => self.ultrafast.as_ref(),
             PriceTier::Flex => self.flex.as_ref(),
             PriceTier::Batch => self.batch.as_ref(),
         }
@@ -257,6 +283,9 @@ impl Prices {
 
 impl Price {
     pub fn cost(&self, usage: &Usage) -> Option<f64> {
+        if self.through_tokens.is_some_and(|limit| usage.input > limit) {
+            return None;
+        }
         let long = self
             .long_prompt
             .filter(|long| usage.input > long.above_tokens)
@@ -269,6 +298,7 @@ impl Price {
                 cache_write_1h: long.cache_write_1h,
                 cache_write_12h: long.cache_write_12h,
                 long_prompt: None,
+                through_tokens: None,
             });
         let rates = long.as_ref().unwrap_or(self);
         let mut usd = 0.0;

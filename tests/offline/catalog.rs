@@ -245,7 +245,7 @@ fn prices_an_answer_at_the_tier_that_served_it() {
     );
     assert_eq!(
         PriceTier::of_service_tier(Vendor::Openai, Some("ultrafast")),
-        None
+        Some(PriceTier::Ultrafast)
     );
 }
 
@@ -330,6 +330,8 @@ fn bends_a_request_to_the_model_and_says_so() {
         id: "claude-opus-5-6".to_owned(),
         released: None,
         created: None,
+        shutdown: None,
+        structured_outputs: None,
         max_output_tokens: None,
         context_tokens: None,
         efforts: None,
