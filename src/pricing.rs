@@ -6,6 +6,7 @@ use crate::day::Day;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+const OPENAI_PRICING: &str = "https://developers.openai.com/api/docs/pricing.md";
 const CLAUDE: &str = "https://platform.claude.com/docs/en/about-claude/pricing.md";
 
 /// Only changes are saved. The first day a new rate was seen is its effective day for estimates.
@@ -107,6 +108,9 @@ impl PriceHistory {
 fn source(model: &Model) -> Option<String> {
     match model.vendor {
         Vendor::Anthropic => Some(CLAUDE.to_owned()),
+        Vendor::Openai if model.prices.as_ref()?.standard.long_prompt.is_some() => {
+            Some(OPENAI_PRICING.to_owned())
+        }
         Vendor::Openai
             if model
                 .id
@@ -133,8 +137,8 @@ fn valid(new: &Price, old: &Price) -> bool {
         && checked(new.cache_read, old.cache_read)
         && checked(new.cache_write_5m, old.cache_write_5m)
         && checked(new.cache_write_1h, old.cache_write_1h)
-        && new.cache_write_30m == old.cache_write_30m
-        && new.cache_write_12h == old.cache_write_12h
+        && checked(new.cache_write_30m, old.cache_write_30m)
+        && checked(new.cache_write_12h, old.cache_write_12h)
         && match (&new.long_prompt, &old.long_prompt) {
             (None, None) => true,
             (Some(a), Some(b)) => {
@@ -144,8 +148,8 @@ fn valid(new: &Price, old: &Price) -> bool {
                     && checked(a.cache_read, b.cache_read)
                     && checked(a.cache_write_5m, b.cache_write_5m)
                     && checked(a.cache_write_1h, b.cache_write_1h)
-                    && a.cache_write_30m == b.cache_write_30m
-                    && a.cache_write_12h == b.cache_write_12h
+                    && checked(a.cache_write_30m, b.cache_write_30m)
+                    && checked(a.cache_write_12h, b.cache_write_12h)
             }
             _ => false,
         }
@@ -185,9 +189,52 @@ fn table<'a>(doc: &'a str, heading: &str, header: &str) -> Option<Vec<Vec<&'a st
 }
 
 fn openai(doc: &str, id: &str, mut price: Price) -> Option<Price> {
-    // The text table alone cannot verify context surcharges or explicit cache-write rates.
-    if price.long_prompt.is_some()
-        || price.cache_write_30m.is_some()
+    if let Some(long) = price.long_prompt.as_mut() {
+        const HEADER: &str = "| Model | Short context input | Short context output | Short context cached input | Short context 30m write | Short context 12h write | Long context input | Long context output | Long context cached input | Long context 30m write | Long context 12h write |";
+        if long.above_tokens != 272_000
+            || !doc.contains(
+                "Above 272,000 input tokens, Long rates apply to all input and output tokens",
+            )
+            || !doc
+                .lines()
+                .any(|line| line.trim() == "Prices per 1M tokens.")
+        {
+            return None;
+        }
+        let rows = table(doc, "### Standard pricing data", HEADER)?;
+        let mut matches = rows.iter().filter(|row| row.first() == Some(&id));
+        let [
+            _,
+            input,
+            output,
+            cached,
+            short_write,
+            extended_write,
+            long_input,
+            long_output,
+            long_cached,
+            long_short_write,
+            long_extended_write,
+        ] = matches.next()?.as_slice()
+        else {
+            return None;
+        };
+        if matches.next().is_some() {
+            return None;
+        }
+        price.input = usd(input)?;
+        price.output = usd(output)?;
+        price.cache_read = Some(usd(cached)?);
+        price.cache_write_30m = Some(usd(short_write)?);
+        price.cache_write_12h = Some(usd(extended_write)?);
+        long.input = usd(long_input)?;
+        long.output = usd(long_output)?;
+        long.cache_read = Some(usd(long_cached)?);
+        long.cache_write_30m = Some(usd(long_short_write)?);
+        long.cache_write_12h = Some(usd(long_extended_write)?);
+        return Some(price);
+    }
+    if price.cache_write_30m.is_some()
         || price.cache_write_12h.is_some()
         || !doc.lines().any(|l| l.trim() == format!("Model ID: `{id}`"))
     {

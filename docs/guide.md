@@ -364,11 +364,12 @@ Never send keys or prompts to documentation sites. An app may serialize the hist
 it with `history.catalog(Catalog::builtin())` before estimating calls.
 
 The reader fetches the [Anthropic price table](https://platform.claude.com/docs/en/about-claude/pricing.md)
-once for all requested Claude models and the exact OpenAI page for each known GPT model,
-for example [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini.md).
+once for all requested Claude models. GPT models with long-context rates share the
+[OpenAI pricing table](https://developers.openai.com/api/docs/pricing.md). Other GPT models use
+their own pages, for example [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini.md).
 Only standard text prices are updated. The parser requires matching units and columns, including
-both lengths of Claude Haiku 5.5. It skips GPT pages that cannot verify the full rate, including
-models with long-context or explicit cache-write charges. Check `Refresh::unavailable` for
+both lengths of Claude Haiku 5.5 and both write durations for GPT-6 short and long contexts.
+It skips incomplete or unrecognized tables. Check `Refresh::unavailable` for
 unsupported ids or failed sources. Other models, tiers and earlier days retain their prices.
 A price change takes effect on the day observed, which may differ from the vendor's billing date.
 
